@@ -98,7 +98,8 @@ A task is one sitting; a commit is one behaviour. Commit each as soon as its tes
 - `Node`: node_type, team, state (starting|ready|terminated), launched_at, ready_at,
   idle_since, terminated_at, never_ready (bool)
 - `Event`: at, rank (0 finish/ready, 1 timer, 2 arrival), kind, job (null), node (null), done
-- `SimState` (single row): now, seed, policy, idle_minutes=5, max_nodes=10, launch_attempts
+- `SimState` (single row): now, seed, policy, idle_minutes=5, max_nodes=10, launch_attempts,
+  blocked (added in Task 5 for P3: node type -> retry time and refusal count)
 
 - [ ] Tests: 3 min bills 600 s; 31 min bills 1860 s; `node_cost("gpu-m", 3600) == Decimal("4.50")`.
 - [ ] Implement, migrate, tests pass, commit.

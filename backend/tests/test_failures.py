@@ -62,3 +62,12 @@ def test_cancel_finished_job_is_refused(make_engine):
     with pytest.raises(AlreadyFinished):
         engine.cancel(job.id)
     assert Job.objects.get().status == "succeeded"
+
+
+def test_failed_outcome(make_engine):
+    engine = make_engine()
+    job, _ = engine.submit("vision", 1, 1, 20, actual_minutes=5, outcome="failed")
+    engine.run_to_end()
+    job.refresh_from_db()
+    assert (job.status, job.finished_at) == ("failed", at(11))
+    assert Job.objects.count() == 1

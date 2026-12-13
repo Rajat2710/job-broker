@@ -18,6 +18,10 @@ FINISH_OR_READY, TIMER, ARRIVAL = 0, 1, 2
 NEVER_READY_MINUTES = 15
 
 
+class AlreadyFinished(Exception):
+    pass
+
+
 class Engine:
     def __init__(self, cloud):
         self.cloud = cloud
@@ -66,6 +70,19 @@ class Engine:
             self._schedule(state)
         job.refresh_from_db()
         return job, True
+
+    def cancel(self, job_id: int) -> Job:
+        with self._locked() as state:
+            job = Job.objects.get(pk=job_id)
+            if job.status not in ACTIVE:
+                raise AlreadyFinished
+            job.status = "cancelled"
+            job.finished_at = state.now
+            job.save()
+            if job.node:
+                self._mark_if_idle(state, job.node)
+            self._schedule(state)
+        return job
 
     def schedule(self) -> None:
         with self._locked() as state:

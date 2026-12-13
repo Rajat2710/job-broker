@@ -1,3 +1,6 @@
+import pytest
+
+from broker.engine import AlreadyFinished
 from broker.models import Job, Node, SimState
 from conftest import at
 
@@ -28,3 +31,34 @@ def test_never_ready(make_engine):
     first, second = Node.objects.order_by("id")
     assert (first.never_ready, first.terminated_at) == (True, at(15))
     assert (second.launched_at, job.node, job.started_at) == (at(15), second, at(21))
+
+
+def test_cancel_queued(make_engine):
+    engine = make_engine()
+    job, _ = engine.submit("vision", 1, 1, 20)
+    engine.cancel(job.id)
+    engine.run_to_end()
+    job.refresh_from_db()
+    assert (job.status, job.started_at) == ("cancelled", None)
+    assert Node.objects.get().state == "terminated"
+
+
+def test_cancel_running(make_engine):
+    engine = make_engine()
+    job, _ = engine.submit("vision", 1, 1, 20)
+    engine.run_until(at(10))
+    engine.cancel(job.id)
+    second, _ = engine.submit("vision", 1, 1, 20)
+    assert (second.status, second.started_at) == ("running", at(10))
+    engine.run_to_end()
+    job.refresh_from_db()
+    assert (job.status, job.finished_at) == ("cancelled", at(10))
+
+
+def test_cancel_finished_job_is_refused(make_engine):
+    engine = make_engine()
+    job, _ = engine.submit("vision", 1, 1, 20)
+    engine.run_to_end()
+    with pytest.raises(AlreadyFinished):
+        engine.cancel(job.id)
+    assert Job.objects.get().status == "succeeded"

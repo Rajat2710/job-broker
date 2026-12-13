@@ -12,5 +12,6 @@ urlpatterns = [
     path("api/sim/advance", api.advance),
     path("api/sim/run", api.run),
     path("api/sim/reset", api.reset),
+    path("api/sim/load-trace", api.load),
     path("api/costs", api.cost_report),
 ]

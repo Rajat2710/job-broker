@@ -2,6 +2,7 @@
 
 from decimal import Decimal
 
+from django.conf import settings
 from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
@@ -13,6 +14,7 @@ from broker.cloud import FakeCloud
 from broker.engine import ACTIVE, LIVE, AlreadyFinished, Engine
 from broker.models import SIM_START, Event, Job, Node, SimState
 from broker.reports import costs
+from broker.trace import load_trace
 
 PRIORITIES = ["low", "normal", "high"]  # the position is the number stored in the database
 
@@ -135,6 +137,12 @@ def advance(request):
 def run(request):
     get_engine().run_to_end()
     return Response(sim_data())
+
+
+@api_view(["POST"])
+def load(request):
+    loaded, rejected = load_trace(settings.TRACE_PATH, get_engine())
+    return Response({"loaded": loaded, "rejected": rejected})
 
 
 @api_view(["POST"])

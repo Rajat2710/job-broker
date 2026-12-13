@@ -11,6 +11,8 @@ SECRET_KEY = os.environ.get("SECRET_KEY") or get_random_secret_key()
 DEBUG = False
 ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 
+TRACE_PATH = BASE_DIR.parent / "data" / "01a_trace.csv"
+
 INSTALLED_APPS = ["broker"]
 ROOT_URLCONF = "config.urls"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -43,5 +45,10 @@ elif url.scheme:
     raise ValueError(f"DATABASE_URL must start with postgresql://, not {url.scheme}://")
 else:
     DATABASES = {
-        "default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+            # SQLite has no row locks: take the write lock when a transaction starts.
+            "OPTIONS": {"transaction_mode": "IMMEDIATE", "timeout": 20},
+        }
     }

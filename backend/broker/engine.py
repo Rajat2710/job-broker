@@ -172,7 +172,12 @@ class Engine:
         if block and state.now < datetime.fromisoformat(block["retry_at"]):
             return None
         if live.count() >= state.max_nodes:
-            return None
+            # P6: make room by stopping the node idle longest, of any team, even a young one.
+            idle = Node.objects.filter(state="ready", idle_since__isnull=False)
+            oldest = idle.order_by("idle_since", "id").first()
+            if oldest is None:
+                return None
+            self._terminate(state, oldest)
         attempt = state.launch_attempts
         state.launch_attempts += 1
         try:

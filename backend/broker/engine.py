@@ -7,7 +7,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q, Sum
 
 from broker import policy
-from broker.billing import NODE_TYPES
+from broker.billing import MINIMUM_SECONDS, NODE_TYPES
 from broker.cloud import CapacityUnavailable
 from broker.models import Event, Job, Node, SimState
 
@@ -99,6 +99,8 @@ class Engine:
                 self._node_ready(state, event.node)
             elif event.kind == "finish":
                 self._finish(state, event.job)
+            elif event.kind == "idle_check":
+                self._idle_check(state, event.node)
             # An "arrival" event only has to wake the scheduler.
             event.done = True
             event.save()
@@ -154,6 +156,8 @@ class Engine:
     def _place(self, state: SimState, job: Job, node: Node) -> None:
         job.node = node
         job.save()
+        node.idle_since = None
+        node.save()
         if node.state == "ready":
             self._start(state, job)
 
@@ -163,6 +167,7 @@ class Engine:
         node.save()
         for job in node.jobs.filter(status="queued"):
             self._start(state, job)
+        self._mark_if_idle(state, node)
 
     def _start(self, state: SimState, job: Job) -> None:
         job.status = "running"
@@ -177,3 +182,29 @@ class Engine:
         job.status = job.outcome
         job.finished_at = state.now
         job.save()
+        self._mark_if_idle(state, job.node)
+
+    def _mark_if_idle(self, state: SimState, node: Node) -> None:
+        if node.state != "ready" or node.jobs.filter(status__in=ACTIVE).exists():
+            return
+        node.idle_since = state.now
+        node.save()
+        check_at = self._stop_time(state, node)
+        Event.objects.create(at=check_at, rank=TIMER, kind="idle_check", node=node)
+
+    def _stop_time(self, state: SimState, node: Node) -> datetime:
+        """D4, P7: idle long enough, and not younger than the 10 minutes already billed."""
+        return max(
+            node.idle_since + timedelta(minutes=state.idle_minutes),
+            node.launched_at + timedelta(seconds=MINIMUM_SECONDS),
+        )
+
+    def _idle_check(self, state: SimState, node: Node) -> None:
+        # The node may have been used or stopped since this check was planned.
+        if node.state == "ready" and node.idle_since and state.now >= self._stop_time(state, node):
+            self._terminate(state, node)
+
+    def _terminate(self, state: SimState, node: Node) -> None:
+        node.state = "terminated"
+        node.terminated_at = state.now
+        node.save()

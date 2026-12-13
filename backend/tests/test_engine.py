@@ -66,3 +66,28 @@ def test_new_node_is_sized_for_all_the_team_s_waiting_gpus(make_engine):
     SimState.objects.update(max_nodes=10)
     engine.schedule()
     assert [node.node_type for node in Node.objects.all()] == ["gpu-m"]
+
+
+def test_idle_node_is_stopped_after_five_minutes(make_engine):
+    engine = make_engine()
+    engine.submit("vision", 1, 1, 20)
+    engine.run_to_end()
+    node = Node.objects.get()
+    assert (node.state, node.terminated_at) == ("terminated", at(31))
+
+
+def test_ten_minute_minimum(make_engine):
+    engine = make_engine()
+    SimState.objects.create(pk=1, idle_minutes=1)
+    engine.submit("vision", 1, 1, 1)
+    engine.run_to_end()
+    assert Node.objects.get().terminated_at == at(10)
+
+
+def test_an_old_idle_check_does_not_stop_a_node_that_was_used_again(make_engine):
+    engine = make_engine()
+    engine.submit("vision", 1, 1, 20)
+    engine.run_until(at(28))
+    engine.submit("vision", 1, 1, 1)
+    engine.run_to_end()
+    assert Node.objects.get().terminated_at == at(34)

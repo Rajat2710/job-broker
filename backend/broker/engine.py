@@ -4,11 +4,14 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 
 from django.db import IntegrityError, transaction
+from django.db.models import Q, Sum
 
 from broker.billing import NODE_TYPES
 from broker.cloud import CapacityUnavailable
 from broker.models import Event, Job, Node, SimState
 
+ACTIVE = ["queued", "running"]  # job states that hold GPUs on a node
+LIVE = ["starting", "ready"]
 # P10: order of events that happen at the same instant.
 FINISH_OR_READY, TIMER, ARRIVAL = 0, 1, 2
 
@@ -105,9 +108,23 @@ class Engine:
         not_arrived = Event.objects.filter(kind="arrival", done=False).values("job_id")
         waiting = Job.objects.filter(status="queued", node=None).exclude(id__in=not_arrived)
         for job in waiting.order_by("submitted_at", "id"):
-            node = self._launch(state, job.team, job.gpus)
+            node = self._node_with_room(job) or self._launch(state, job.team, job.gpus)
             if node:
                 self._place(state, job, node)
+
+    def _node_with_room(self, job: Job) -> Node | None:
+        """D1, P1: only the team's own nodes. P12 decides between several."""
+        used = Sum("jobs__gpus", filter=Q(jobs__status__in=ACTIVE), default=0)
+        nodes = Node.objects.filter(team=job.team, state__in=LIVE).annotate(used=used)
+
+        def free(node):
+            return NODE_TYPES[node.node_type][0] - node.used
+
+        return min(
+            (node for node in nodes if free(node) >= job.gpus),
+            key=lambda node: (node.state != "ready", free(node), node.id),
+            default=None,
+        )
 
     def _launch(self, state: SimState, team: str, demand: int) -> Node | None:
         node_type = next(name for name, (gpus, _) in NODE_TYPES.items() if gpus >= demand)

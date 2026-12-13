@@ -17,6 +17,15 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 USE_TZ = True
 TIME_ZONE = "UTC"
 
+# No login (out of scope): JSON only, and no user or permission checks.
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [],
+    "DEFAULT_PERMISSION_CLASSES": [],
+    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "UNAUTHENTICATED_USER": None,
+}
+
 # DATABASE_URL=postgresql://user:password@host:port/name selects PostgreSQL; unset means SQLite.
 url = urlsplit(os.environ.get("DATABASE_URL", ""))
 if url.scheme in ("postgres", "postgresql"):

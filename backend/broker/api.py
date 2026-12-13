@@ -1,0 +1,71 @@
+"""HTTP endpoints. They check the input and call the engine; the rules are not here."""
+
+from django.shortcuts import get_object_or_404
+from rest_framework import serializers
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+
+from broker.cloud import FakeCloud
+from broker.engine import AlreadyFinished, Engine
+from broker.models import Job, SimState
+
+PRIORITIES = ["low", "normal", "high"]  # the position is the number stored in the database
+
+
+def get_engine() -> Engine:
+    state, _ = SimState.objects.get_or_create(pk=1)
+    return Engine(FakeCloud(seed=state.seed))
+
+
+class NewJob(serializers.Serializer):
+    team = serializers.CharField(max_length=50)
+    gpus = serializers.ChoiceField(choices=[1, 2, 4, 8])
+    estimated_minutes = serializers.IntegerField(min_value=1, max_value=10_000)
+    priority = serializers.ChoiceField(choices=PRIORITIES, default="normal")
+    client_key = serializers.CharField(max_length=100, required=False)
+
+    def validate_team(self, team):
+        if team == "overhead":  # D5: the cost report uses this name for failed launches
+            raise serializers.ValidationError("This name is reserved.")
+        return team
+
+
+def job_data(job: Job) -> dict:
+    return {
+        "id": job.id,
+        "team": job.team,
+        "gpus": job.gpus,
+        "priority": PRIORITIES[job.priority],
+        "estimated_minutes": job.estimated_minutes,
+        "status": job.status,
+        "client_key": job.client_key,
+        "node": job.node_id,
+        "submitted_at": job.submitted_at,
+        "started_at": job.started_at,
+        "finished_at": job.finished_at,
+    }
+
+
+@api_view(["POST"])
+def jobs(request):
+    form = NewJob(data=request.data)
+    form.is_valid(raise_exception=True)
+    data = form.validated_data
+    priority = PRIORITIES.index(data.pop("priority"))
+    job, created = get_engine().submit(priority=priority, **data)
+    return Response(job_data(job), status=201 if created else 200)
+
+
+@api_view(["GET"])
+def job_detail(request, job_id):
+    return Response(job_data(get_object_or_404(Job, pk=job_id)))
+
+
+@api_view(["POST"])
+def cancel(request, job_id):
+    get_object_or_404(Job, pk=job_id)
+    try:
+        job = get_engine().cancel(job_id)
+    except AlreadyFinished:
+        return Response({"detail": "The job has already finished."}, status=409)
+    return Response(job_data(job))

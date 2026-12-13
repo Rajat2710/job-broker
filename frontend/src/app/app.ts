@@ -9,7 +9,6 @@ import { BrokerService, Cost, Job, Loaded, Node, Sim } from './broker.service';
 @Component({
   imports: [DatePipe, DecimalPipe, FormsModule],
   selector: 'app-root',
-  styleUrl: './app.css',
   templateUrl: './app.html',
 })
 export class App {
@@ -40,6 +39,10 @@ export class App {
 
   protected totalCost() {
     return this.costs().reduce((total, row) => total + row.cost, 0);
+  }
+
+  protected totalIdle() {
+    return this.costs().reduce((total, row) => total + row.idle_cost, 0);
   }
 
   protected advance() {

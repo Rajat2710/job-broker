@@ -20,7 +20,18 @@ class FakeCloud:
         self.never_ready_rate = never_ready_rate
         self.burst_rate = burst_rate
 
+    def in_burst(self, now: datetime) -> bool:
+        window = int(now.timestamp()) // 600
+        # A burst lasts up to 3 windows, so it can have started 2 windows ago.
+        for start in (window - 2, window - 1, window):
+            rng = random.Random(f"{self.seed}:burst:{start}")
+            if rng.random() < self.burst_rate and start + rng.randint(1, 3) > window:
+                return True
+        return False
+
     def launch(self, node_type: str, now: datetime, attempt: int) -> LaunchPlan:
+        if self.in_burst(now):
+            raise CapacityUnavailable
         rng = random.Random(f"{self.seed}:launch:{attempt}")
         if rng.random() < self.never_ready_rate:
             return LaunchPlan(None)

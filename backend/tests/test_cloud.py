@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -32,3 +32,15 @@ def test_scripted_cloud_follows_its_list_then_says_ok():
         cloud.launch("gpu-s", T0, 0)
     assert cloud.launch("gpu-s", T0, 1).ready_after_min is None
     assert cloud.launch("gpu-s", T0, 2).ready_after_min == 6
+
+
+def test_launch_is_refused_during_a_burst():
+    with pytest.raises(CapacityUnavailable):
+        FakeCloud(1, burst_rate=1).launch("gpu-s", T0, 0)
+
+
+def test_bursts_are_the_same_for_the_whole_ten_minute_window():
+    cloud = FakeCloud(1)
+    windows = [cloud.in_burst(T0 + timedelta(minutes=10 * i)) for i in range(2000)]
+    assert windows == [cloud.in_burst(T0 + timedelta(minutes=10 * i + 9)) for i in range(2000)]
+    assert 0.02 <= sum(windows) / 2000 <= 0.10

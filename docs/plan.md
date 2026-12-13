@@ -43,9 +43,10 @@ PostgreSQL (Docker Compose), SQLite fallback, Angular (current CLI).
 
 1. Bad input to the API (gpus=3, minutes <= 0, unknown priority) returns 400, creates nothing.
 2. Cancelling a finished job returns 409 and changes nothing.
-3. Two submits with the same key, even at once, give one job.
+3. Two submits with the same key, even at once, give one job (unique constraint, catch
+   `IntegrityError`; no two-thread test).
 4. Negative or huge "advance" values return 400; time never goes backwards.
-5. Loading the trace twice does not double the jobs.
+5. Loading the trace twice does not double the jobs (loading resets first).
 
 ---
 
@@ -113,9 +114,11 @@ A task is one sitting; a commit is one behaviour. Commit each as soon as its tes
   and `launch(node_type: str, now: datetime, attempt: int) -> LaunchPlan`
 - `class ScriptedCloud(outcomes: list[str], boot_min=6)` with the same `launch`; outcomes are
   "ok", "no_capacity", "never"; after the list ends, "ok".
+- `attempt` is the global counter `SimState.launch_attempts` (starts at 0, goes up on every
+  launch, refused ones too). `ScriptedCloud` uses `outcomes[attempt]`.
 
 Randomness comes only from `random.Random(f"{seed}:{...}")`, so no state is held.
-Bursts are computed from the seed and the 10-minute window number.
+Bursts are computed from the seed and the 10-minute window number. No refusals outside bursts.
 
 - [ ] Tests: same seed and arguments give the same result; `never_ready_rate=1` returns None;
   `burst_rate=1` raises; over 2000 attempts with defaults, never-ready share is 2%-4%.
@@ -136,7 +139,8 @@ Bursts are computed from the seed and the 10-minute window number.
 - `policy.node_size(waiting_gpus: int, team_nodes: int) -> str` (rule P2)
 
 Used GPUs on a node = queued-but-placed plus running jobs on it (this reserves seats on a
-starting node). Idle check is at `max(idle_since + idle_minutes, launched_at + 10 min)`.
+starting node). Node choice follows P12. Launch for all waiting jobs, up to the limit (P2).
+Idle check is at `max(idle_since + idle_minutes, launched_at + 10 min)`.
 Order here is arrival order; Task 6 adds priority and fairness.
 
 - [ ] Tests (ScriptedCloud, 6-minute boot, T0):
@@ -154,6 +158,8 @@ Order here is arrival order; Task 6 adds priority and fairness.
 **Files:** `broker/engine.py`, `tests/test_failures.py`
 
 **Produces:** `cancel(job_id: int) -> Job`, raising `AlreadyFinished`.
+A refused launch blocks that node type until the retry time and does not count toward the
+10-node limit (P3).
 
 - [ ] Tests:
   - `test_capacity_backoff`: ["no_capacity","no_capacity"] -> node launched T0+3, job starts T0+9
@@ -210,10 +216,13 @@ Order here is arrival order; Task 6 adds priority and fairness.
 idle_cost; `GET /api/costs?from=&to=`.
 
 Cost = billed seconds inside the window (the 10-minute top-up counts when the node ends).
+Busy and idle are computed inside the window: clip the node's billed interval and the job
+intervals to it. The top-up is idle time at the end.
 Busy share = used GPU-seconds / (node GPUs x billed seconds). Never-ready nodes go to "overhead".
 
 - [ ] Tests: one 20-minute 1-GPU job (node 31 min) -> gpu_hours 0.3333, cost 0.5167,
-  busy 0.3333, idle 0.1833 (4 decimals); half window gives half; never-ready 15 min on gpu-s
+  busy 0.3333, idle 0.1833 (4 decimals); window T0 to T0+15.5 min -> cost 0.2583,
+  busy 0.1583, idle 0.1000; never-ready 15 min on gpu-s
   -> overhead 0.25.
 - [ ] Implement, pass, commit.
 
@@ -222,14 +231,15 @@ Busy share = used GPU-seconds / (node GPUs x billed seconds). Never-ready nodes 
 **Files:** `broker/trace.py`, `broker/reports.py`, `management/commands/replay.py`,
 `data/01a_trace.csv`, `tests/test_trace.py`
 
-**Produces:** `load_trace(path, engine) -> tuple[int, list[str]]` (loaded, rejected reasons),
+**Produces:** `load_trace(path, engine) -> tuple[int, list[str]]` (loaded, rejected reasons;
+always resets the simulation first),
 `wait_stats(jobs) -> dict` per team, command `python manage.py replay --policy fair --policy fcfs`
 (resets the simulation data for each run).
 
 Percentiles use nearest rank. Wait = started_at - submitted_at.
 
-- [ ] Tests: real file gives 492 loaded and 2 rejected; times are UTC; loading twice after reset
-  still gives 492 (Review Focus 5); percentile of 1..10 at 90 is 9.
+- [ ] Tests: real file gives 492 loaded and 2 rejected; times are UTC; loading twice gives
+  492 jobs (Review Focus 5); percentile of 1..10 at 90 is 9.
 - [ ] Implement, run the replay, save output to `docs/replay-results.md`, commit.
 - [ ] STOP: go through the numbers together before writing any conclusion.
 

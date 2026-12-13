@@ -34,3 +34,10 @@ def test_fewer_gpus_first():
 
 def test_fcfs_ignores_priority():
     assert next_id([job(1, minute=0), job(2, priority=2, minute=1)], order="fcfs") == 1
+
+
+def test_starved_job_first():
+    waited = job(1, priority=0, minute=0)
+    fresh = job(2, priority=2, minute=30)
+    assert next_id([waited, fresh], minute=31) == 1
+    assert next_id([waited, fresh], minute=30) == 2

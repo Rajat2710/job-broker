@@ -131,17 +131,25 @@ class Engine:
         not_arrived = Event.objects.filter(kind="arrival", done=False).values("job_id")
         waiting = Job.objects.filter(status="queued", node=None).exclude(id__in=not_arrived)
         waiting = list(waiting)
+        # P5: set when a starved job cannot be placed.
+        no_new_nodes = False
+        held_teams = set()
         while waiting:
             placed = Job.objects.filter(status__in=ACTIVE, node__isnull=False)
             usage = dict(placed.values_list("team").annotate(Sum("gpus")))
             job = policy.next_job(waiting, usage, state.now, state.policy)
             waiting.remove(job)
+            if job.team in held_teams:
+                continue
             node = self._node_with_room(job)
-            if node is None:
+            if node is None and not no_new_nodes:
                 demand = job.gpus + sum(other.gpus for other in waiting if other.team == job.team)
                 node = self._launch(state, job.team, demand)
             if node:
                 self._place(state, job, node)
+            elif state.policy == "fair" and policy.is_starved(job, state.now):
+                no_new_nodes = True
+                held_teams.add(job.team)
 
     def _node_with_room(self, job: Job) -> Node | None:
         """D1, P1: only the team's own nodes. P12 decides between several."""

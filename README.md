@@ -15,11 +15,11 @@ After changing code, use `docker compose up --build`.
 ## Run without Docker
 
 Needs Python 3.12 and Node 22.22+, 24.15+ or 26. Uses SQLite. Commands are PowerShell, from the repository root;
-on macOS or Linux use `.venv/bin/` instead of `.venv\Scripts\`.
+on macOS or Linux use `python3.12 -m venv .venv`, and `.venv/bin/` instead of `.venv\Scripts\`.
 
 Backend:
 
-    python -m venv .venv
+    py -3.12 -m venv .venv
     .venv\Scripts\pip install -r backend\requirements.txt
     .venv\Scripts\python backend\manage.py migrate
     .venv\Scripts\python backend\manage.py runserver

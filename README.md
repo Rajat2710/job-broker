@@ -1,0 +1,119 @@
+# Job Broker
+
+Takes GPU jobs from teams, places them on rented machines (nodes), stops idle ones and reports
+cost per team. Nothing really runs: a simulated clock and a fake cloud stand in.
+
+Rules and decisions: [docs/design.md](docs/design.md). Tasks: [docs/plan.md](docs/plan.md).
+
+## Run with Docker
+
+    docker compose up
+
+Page: http://localhost:4200. API: http://localhost:8000/api/sim.
+After changing code, use `docker compose up --build`.
+
+## Run without Docker
+
+Needs Python 3.12 and Node 22.22+, 24.15+ or 26. Uses SQLite. Commands are PowerShell, from the repository root;
+on macOS or Linux use `.venv/bin/` instead of `.venv\Scripts\`.
+
+Backend:
+
+    python -m venv .venv
+    .venv\Scripts\pip install -r backend\requirements.txt
+    .venv\Scripts\python backend\manage.py migrate
+    .venv\Scripts\python backend\manage.py runserver
+
+Page, in a second terminal (then open http://localhost:4200):
+
+    cd frontend
+    npm ci
+    npm start
+
+## Tests
+
+    cd backend
+    ..\.venv\Scripts\pytest
+
+    cd frontend
+    npm test -- --watch=false
+
+For PostgreSQL, run `docker compose up -d db`, then set
+`$env:DATABASE_URL = "postgresql://postgres@127.0.0.1:5434/broker"` before the tests.
+
+## Replay the trace
+
+This deletes the current simulation.
+
+    cd backend
+    ..\.venv\Scripts\python manage.py replay --policy fair --policy fcfs
+
+It takes a few minutes.
+
+## API
+
+| Method and path | What it does |
+|---|---|
+| `POST /api/jobs` | Submit `team`, `gpus` (1, 2, 4, 8), `estimated_minutes`, optional `priority` (low, normal, high) and `client_key`. 201 new, 200 if the key was used before. |
+| `GET /api/jobs/{id}` | One job. |
+| `POST /api/jobs/{id}/cancel` | Cancel a queued or running job. 409 if it has finished. |
+| `GET /api/queue` | Waiting jobs. |
+| `GET /api/nodes` | Nodes that are starting or ready. |
+| `GET /api/sim` | Clock, policy and limits. |
+| `POST /api/sim/advance` | `{"minutes": 1..20000}` |
+| `POST /api/sim/run` | Run until nothing is left to happen. |
+| `POST /api/sim/reset` | Delete everything. |
+| `POST /api/sim/load-trace` | Reset, then load `data/01a_trace.csv`. |
+| `GET /api/costs?from=&to=` | Cost, busy and idle cost and GPU-hours per team. |
+
+## Main decisions
+
+- Teams never share a node at the same time (more secure, needs more nodes).
+- Queue order: a job waiting over 30 minutes, then priority, then the team using fewest GPUs,
+  then oldest.
+- A running job is never stopped for a more urgent one.
+- A node is stopped after 5 idle minutes, but not before the 10 minutes already billed, unless
+  the 10-node limit needs its place.
+- A team pays for its nodes' startup and idle time. Nodes that never start go to "overhead".
+- No interruptible nodes.
+
+## Assumptions about the cloud
+
+- A node takes 4 to 8 minutes to start; 3% never become ready and are dropped at 15 minutes.
+- Each 10-minute window starts a "no capacity" burst with 3% probability, lasting 1 to 3
+  windows. Launches are refused only during a burst.
+- A fixed seed makes every replay repeat exactly.
+
+## Replay analysis
+
+Numbers: [docs/replay-results.md](docs/replay-results.md). Analysis: not written yet.
+
+## What was cut, and known limits
+
+- Out of scope: interruptible nodes, preemption, login, real cloud calls, alerting.
+- Estimated minutes are stored and shown, but not used to plan.
+- The page lists waiting jobs only, so a running job can be cancelled through the API only.
+- Jobs sent through the API always succeed after exactly their estimated time.
+- Replaying the whole trace is slow (a few minutes for two policies).
+- At the node limit, the idle node is stopped before the new launch; if the cloud then refuses,
+  that node is already gone.
+- The retry delay for a node type resets only after a successful launch of that type.
+- The replay uses one seed, so it shows one possible week, not an average.
+- Simultaneous duplicate submits rely on a database constraint; there is no two-thread test.
+- Docker runs Django's development server.
+
+## Next steps
+
+- Use estimates when placing jobs.
+- List running jobs on the page.
+- Replay with several seeds.
+- Make the scheduler faster and use a production web server.
+
+## AI tools used
+
+Claude Code wrote the code, tests and this README, following `docs/design.md` and
+`docs/plan.md`.
+
+## Hours worked
+
+To be filled in.

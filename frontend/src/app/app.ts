@@ -24,7 +24,13 @@ export class App {
   protected readonly notice = signal('');
   protected readonly offline = signal(false);
 
-  protected form = { team: 'vision', gpus: 1, priority: 'normal', estimated_minutes: 30 };
+  protected form = {
+    team: 'vision',
+    gpus: 1,
+    priority: 'normal',
+    estimated_minutes: 30,
+    actual_minutes: null as number | null,
+  };
 
   constructor() {
     this.refresh();

@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta
+
 import pytest
 
 from broker.models import Job
@@ -76,3 +78,17 @@ def test_reset(client):
     assert post(client, "/api/sim/reset").status_code == 200
     assert not Job.objects.exists()
     assert client.get("/api/sim").json()["now"] == "2025-03-03T00:00:00Z"
+
+
+def test_actual_minutes_can_differ_from_the_estimate(client):
+    job_id = post(client, "/api/jobs", {**JOB, "estimated_minutes": 30, "actual_minutes": 10}).json()["id"]
+    post(client, "/api/sim/run")
+    job = client.get(f"/api/jobs/{job_id}").json()
+    started, finished = (datetime.fromisoformat(job[k]) for k in ("started_at", "finished_at"))
+    assert (finished - started, job["estimated_minutes"]) == (timedelta(minutes=10), 30)
+
+
+def test_empty_actual_minutes_means_the_estimate_and_zero_is_refused(client):
+    assert post(client, "/api/jobs", {**JOB, "actual_minutes": 0}).status_code == 400
+    assert post(client, "/api/jobs", {**JOB, "actual_minutes": None}).status_code == 201
+    assert Job.objects.get().actual_minutes == 20

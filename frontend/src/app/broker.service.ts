@@ -21,6 +21,7 @@ export interface NewJob {
   gpus: number;
   priority: string;
   estimated_minutes: number;
+  actual_minutes?: number | null;
 }
 
 export interface Node {

@@ -50,6 +50,16 @@
         Estimated minutes
         <input name="minutes" type="number" min="1" [(ngModel)]="form.estimated_minutes" required />
       </label>
+      <label>
+        Actual minutes (simulation only)
+        <input
+          name="actual"
+          type="number"
+          min="1"
+          placeholder="same as estimate"
+          [(ngModel)]="form.actual_minutes"
+        />
+      </label>
       <button type="submit" [disabled]="busy()">Submit</button>
     </form>
   </section>

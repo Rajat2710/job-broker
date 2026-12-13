@@ -54,7 +54,7 @@ It can take a minute or more, longer on PostgreSQL.
 
 | Method and path | What it does |
 |---|---|
-| `POST /api/jobs` | Submit `team`, `gpus` (1, 2, 4, 8), `estimated_minutes`, optional `priority` (low, normal, high) and `client_key`. 201 new, 200 if the key was used before. |
+| `POST /api/jobs` | Submit `team`, `gpus` (1, 2, 4, 8), `estimated_minutes`, optional `priority` (low, normal, high), `client_key` and `actual_minutes` (simulation only: how long the job really runs). 201 new, 200 if the key was used before. |
 | `GET /api/jobs/{id}` | One job. |
 | `POST /api/jobs/{id}/cancel` | Cancel a queued or running job. 409 if it has finished. |
 | `GET /api/queue` | Waiting jobs. |
@@ -93,7 +93,7 @@ Numbers: [docs/replay-results.md](docs/replay-results.md). Analysis: not written
 - Out of scope: interruptible nodes, preemption, login, real cloud calls, alerting.
 - Estimated minutes are stored and shown, but not used to plan.
 - The page lists waiting jobs only, so a running job can be cancelled through the API only.
-- Jobs sent through the API always succeed after exactly their estimated time.
+- Jobs sent through the API or the page always succeed; only the trace has failed ones.
 - Replaying the whole trace is slower on PostgreSQL: every event is several database calls.
 - At the node limit, the idle node is stopped before the new launch; if the cloud then refuses,
   that node is already gone.

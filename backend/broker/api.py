@@ -29,6 +29,10 @@ class NewJob(serializers.Serializer):
     gpus = serializers.ChoiceField(choices=[1, 2, 4, 8])
     estimated_minutes = serializers.IntegerField(min_value=1, max_value=10_000)
     priority = serializers.ChoiceField(choices=PRIORITIES, default="normal")
+    # Simulation only: how long the job really runs. Empty means the estimate.
+    actual_minutes = serializers.IntegerField(
+        min_value=1, max_value=10_000, required=False, allow_null=True
+    )
     client_key = serializers.CharField(max_length=100, required=False)
 
     def validate_team(self, team):

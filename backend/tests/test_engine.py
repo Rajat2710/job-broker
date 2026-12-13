@@ -1,4 +1,4 @@
-from broker.models import Job, Node
+from broker.models import Job, Node, SimState
 from conftest import T0, at
 
 
@@ -56,3 +56,13 @@ def test_reuses_idle_node(make_engine):
     second, _ = engine.submit("vision", 1, 1, 20)
     assert (second.status, second.started_at) == ("running", at(28))
     assert Node.objects.count() == 1
+
+
+def test_new_node_is_sized_for_all_the_team_s_waiting_gpus(make_engine):
+    engine = make_engine()
+    SimState.objects.create(pk=1, max_nodes=0)  # hold every job back
+    for _ in range(3):
+        engine.submit("vision", 1, 1, 20)
+    SimState.objects.update(max_nodes=10)
+    engine.schedule()
+    assert [node.node_type for node in Node.objects.all()] == ["gpu-m"]

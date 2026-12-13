@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from django.db import IntegrityError, transaction
 from django.db.models import Q, Sum
 
+from broker import policy
 from broker.billing import NODE_TYPES
 from broker.cloud import CapacityUnavailable
 from broker.models import Event, Job, Node, SimState
@@ -107,8 +108,13 @@ class Engine:
     def _schedule(self, state: SimState) -> None:
         not_arrived = Event.objects.filter(kind="arrival", done=False).values("job_id")
         waiting = Job.objects.filter(status="queued", node=None).exclude(id__in=not_arrived)
-        for job in waiting.order_by("submitted_at", "id"):
-            node = self._node_with_room(job) or self._launch(state, job.team, job.gpus)
+        waiting = list(waiting.order_by("submitted_at", "id"))
+        while waiting:
+            job = waiting.pop(0)
+            node = self._node_with_room(job)
+            if node is None:
+                demand = job.gpus + sum(other.gpus for other in waiting if other.team == job.team)
+                node = self._launch(state, job.team, demand)
             if node:
                 self._place(state, job, node)
 
@@ -127,7 +133,11 @@ class Engine:
         )
 
     def _launch(self, state: SimState, team: str, demand: int) -> Node | None:
-        node_type = next(name for name, (gpus, _) in NODE_TYPES.items() if gpus >= demand)
+        live = Node.objects.filter(state__in=LIVE)
+        if live.count() >= state.max_nodes:
+            return None
+        team_nodes = live.filter(team=team).count()
+        node_type = policy.node_size(demand, team_nodes)
         attempt = state.launch_attempts
         state.launch_attempts += 1
         try:

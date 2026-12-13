@@ -2,4 +2,5 @@ main { max-width: 60rem; margin: 0 auto; padding: 1rem; font-family: system-ui, 
 table { border-collapse: collapse; width: 100%; }
 th, td { border-bottom: 1px solid #ccc; padding: 0.25rem 0.5rem; text-align: left; }
 button { margin-right: 0.5rem; }
+label { display: inline-block; margin: 0 1rem 0.5rem 0; }
 [role='alert'] { color: #a40000; }

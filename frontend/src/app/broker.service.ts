@@ -16,6 +16,13 @@ export interface Job {
   submitted_at: string;
 }
 
+export interface NewJob {
+  team: string;
+  gpus: number;
+  priority: string;
+  estimated_minutes: number;
+}
+
 export interface Node {
   id: number;
   node_type: string;
@@ -68,6 +75,14 @@ export class BrokerService {
 
   reset() {
     return this.http.post<Sim>('/api/sim/reset', {});
+  }
+
+  submit(job: NewJob) {
+    return this.http.post<Job>('/api/jobs', job);
+  }
+
+  cancel(id: number) {
+    return this.http.post<Job>(`/api/jobs/${id}/cancel`, {});
   }
 
   loadTrace() {

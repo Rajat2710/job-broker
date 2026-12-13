@@ -1,12 +1,13 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 
 import { BrokerService, Cost, Job, Loaded, Node, Sim } from './broker.service';
 
 @Component({
-  imports: [DatePipe, DecimalPipe],
+  imports: [DatePipe, DecimalPipe, FormsModule],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
@@ -22,6 +23,8 @@ export class App {
   protected readonly error = signal('');
   protected readonly notice = signal('');
   protected readonly offline = signal(false);
+
+  protected form = { team: 'vision', gpus: 1, priority: 'normal', estimated_minutes: 30 };
 
   constructor() {
     this.refresh();
@@ -43,6 +46,16 @@ export class App {
 
   protected reset() {
     this.act(this.broker.reset());
+  }
+
+  protected submit() {
+    this.act(this.broker.submit(this.form), (job: Job) =>
+      this.notice.set(`Submitted job ${job.id}.`),
+    );
+  }
+
+  protected cancel(job: Job) {
+    this.act(this.broker.cancel(job.id));
   }
 
   protected loadTrace() {

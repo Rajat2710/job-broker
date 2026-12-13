@@ -26,6 +26,34 @@
     }
   </section>
 
+  <section aria-labelledby="submit">
+    <h2 id="submit">Submit a job</h2>
+    <form (ngSubmit)="submit()">
+      <label>Team <input name="team" [(ngModel)]="form.team" required /></label>
+      <label>
+        GPUs
+        <select name="gpus" [(ngModel)]="form.gpus">
+          @for (n of [1, 2, 4, 8]; track n) {
+            <option [ngValue]="n">{{ n }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Priority
+        <select name="priority" [(ngModel)]="form.priority">
+          <option>low</option>
+          <option>normal</option>
+          <option>high</option>
+        </select>
+      </label>
+      <label>
+        Estimated minutes
+        <input name="minutes" type="number" min="1" [(ngModel)]="form.estimated_minutes" required />
+      </label>
+      <button type="submit" [disabled]="busy()">Submit</button>
+    </form>
+  </section>
+
   <section aria-labelledby="queue">
     <h2 id="queue">Queue ({{ queue().length }})</h2>
     <table>
@@ -37,6 +65,7 @@
           <th>Priority</th>
           <th>Submitted</th>
           <th>Node</th>
+          <th>Action</th>
         </tr>
       </thead>
       <tbody>
@@ -48,10 +77,11 @@
             <td>{{ job.priority }}</td>
             <td>{{ job.submitted_at | date: 'd MMM HH:mm' : 'UTC' }}</td>
             <td>{{ job.node ?? 'waiting' }}</td>
+            <td><button type="button" (click)="cancel(job)" [disabled]="busy()">Cancel</button></td>
           </tr>
         } @empty {
           <tr>
-            <td colspan="6">No jobs are waiting.</td>
+            <td colspan="7">No jobs are waiting.</td>
           </tr>
         }
       </tbody>

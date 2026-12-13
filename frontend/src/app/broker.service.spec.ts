@@ -25,4 +25,19 @@ describe('BrokerService', () => {
     expect(request.request.body).toEqual({ minutes: 10 });
     request.flush({});
   });
+
+  it('submit posts the job', () => {
+    const job = { team: 'vision', gpus: 2, priority: 'high', estimated_minutes: 30 };
+    service.submit(job).subscribe();
+    const request = http.expectOne('/api/jobs');
+    expect([request.request.method, request.request.body]).toEqual(['POST', job]);
+    request.flush({});
+  });
+
+  it('cancel posts to the job', () => {
+    service.cancel(7).subscribe();
+    const request = http.expectOne('/api/jobs/7/cancel');
+    expect(request.request.method).toBe('POST');
+    request.flush({});
+  });
 });

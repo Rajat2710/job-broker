@@ -130,9 +130,12 @@ class Engine:
     def _schedule(self, state: SimState) -> None:
         not_arrived = Event.objects.filter(kind="arrival", done=False).values("job_id")
         waiting = Job.objects.filter(status="queued", node=None).exclude(id__in=not_arrived)
-        waiting = list(waiting.order_by("submitted_at", "id"))
+        waiting = list(waiting)
         while waiting:
-            job = waiting.pop(0)
+            placed = Job.objects.filter(status__in=ACTIVE, node__isnull=False)
+            usage = dict(placed.values_list("team").annotate(Sum("gpus")))
+            job = policy.next_job(waiting, usage, state.now, state.policy)
+            waiting.remove(job)
             node = self._node_with_room(job)
             if node is None:
                 demand = job.gpus + sum(other.gpus for other in waiting if other.team == job.team)

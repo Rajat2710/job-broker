@@ -15,6 +15,7 @@ ACTIVE = ["queued", "running"]  # job states that hold GPUs on a node
 LIVE = ["starting", "ready"]
 # P10: order of events that happen at the same instant.
 FINISH_OR_READY, TIMER, ARRIVAL = 0, 1, 2
+NEVER_READY_MINUTES = 15
 
 
 class Engine:
@@ -99,6 +100,8 @@ class Engine:
                 self._node_ready(state, event.node)
             elif event.kind == "finish":
                 self._finish(state, event.job)
+            elif event.kind == "never_ready":
+                self._drop(state, event.node)
             elif event.kind == "idle_check":
                 self._idle_check(state, event.node)
             # "arrival" and "retry" events only have to wake the scheduler.
@@ -153,8 +156,14 @@ class Engine:
         node = Node.objects.create(
             node_type=node_type, team=team, state="starting", launched_at=state.now
         )
-        ready_at = state.now + timedelta(minutes=plan.ready_after_min)
-        Event.objects.create(at=ready_at, rank=FINISH_OR_READY, kind="ready", node=node)
+        if plan.ready_after_min is None:
+            node.never_ready = True
+            node.save()
+            drop_at = state.now + timedelta(minutes=NEVER_READY_MINUTES)
+            Event.objects.create(at=drop_at, rank=TIMER, kind="never_ready", node=node)
+        else:
+            ready_at = state.now + timedelta(minutes=plan.ready_after_min)
+            Event.objects.create(at=ready_at, rank=FINISH_OR_READY, kind="ready", node=node)
         return node
 
     def _block(self, state: SimState, node_type: str) -> None:
@@ -163,6 +172,11 @@ class Engine:
         retry_at = state.now + timedelta(minutes=min(2 ** (refusals - 1), 8))
         state.blocked[node_type] = {"retry_at": retry_at.isoformat(), "refusals": refusals}
         Event.objects.create(at=retry_at, rank=TIMER, kind="retry")
+
+    def _drop(self, state: SimState, node: Node) -> None:
+        """P4: give up on the node; its jobs wait for another one."""
+        node.jobs.filter(status="queued").update(node=None)
+        self._terminate(state, node)
 
     def _place(self, state: SimState, job: Job, node: Node) -> None:
         job.node = node

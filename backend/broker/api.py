@@ -1,5 +1,7 @@
 """HTTP endpoints. They check the input and call the engine; the rules are not here."""
 
+from decimal import Decimal
+
 from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
@@ -9,7 +11,8 @@ from rest_framework.response import Response
 from broker.billing import NODE_TYPES
 from broker.cloud import FakeCloud
 from broker.engine import ACTIVE, LIVE, AlreadyFinished, Engine
-from broker.models import Event, Job, Node, SimState
+from broker.models import SIM_START, Event, Job, Node, SimState
+from broker.reports import costs
 
 PRIORITIES = ["low", "normal", "high"]  # the position is the number stored in the database
 
@@ -138,3 +141,20 @@ def run(request):
 def reset(request):
     get_engine().reset()
     return Response(sim_data())
+
+
+@api_view(["GET"])
+def cost_report(request):
+    """?from=&to= default to the whole simulation so far."""
+    state, _ = SimState.objects.get_or_create(pk=1)
+    time_field = serializers.DateTimeField()  # a bad time raises a 400
+
+    def param(name, default):
+        value = request.query_params.get(name)
+        return default if value is None else time_field.run_validation(value)
+
+    rows = costs(param("from", SIM_START), param("to", state.now), state.now)
+    four = Decimal("0.0001")
+    return Response(
+        [{k: v if k == "team" else v.quantize(four) for k, v in row.items()} for row in rows]
+    )

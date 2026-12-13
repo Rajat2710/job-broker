@@ -84,6 +84,12 @@ class Engine:
             self._schedule(state)
         return job
 
+    def reset(self) -> None:
+        """Delete everything; the next request starts a new simulation."""
+        with transaction.atomic():
+            for model in (Event, Job, Node, SimState):
+                model.objects.all().delete()
+
     def schedule(self) -> None:
         with self._locked() as state:
             self._schedule(state)

@@ -1,13 +1,15 @@
 """HTTP endpoints. They check the input and call the engine; the rules are not here."""
 
+from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from broker.billing import NODE_TYPES
 from broker.cloud import FakeCloud
-from broker.engine import AlreadyFinished, Engine
-from broker.models import Job, SimState
+from broker.engine import ACTIVE, LIVE, AlreadyFinished, Engine
+from broker.models import Event, Job, Node, SimState
 
 PRIORITIES = ["low", "normal", "high"]  # the position is the number stored in the database
 
@@ -69,3 +71,70 @@ def cancel(request, job_id):
     except AlreadyFinished:
         return Response({"detail": "The job has already finished."}, status=409)
     return Response(job_data(job))
+
+
+@api_view(["GET"])
+def queue(request):
+    # Jobs that are loaded to arrive later are not waiting yet.
+    not_arrived = Event.objects.filter(kind="arrival", done=False).values("job_id")
+    waiting = Job.objects.filter(status="queued").exclude(id__in=not_arrived)
+    return Response([job_data(job) for job in waiting.order_by("submitted_at", "id")])
+
+
+@api_view(["GET"])
+def nodes(request):
+    used = Sum("jobs__gpus", filter=Q(jobs__status__in=ACTIVE), default=0)
+    live = Node.objects.filter(state__in=LIVE).annotate(used=used).order_by("id")
+    return Response(
+        [
+            {
+                "id": node.id,
+                "node_type": node.node_type,
+                "team": node.team,
+                "state": node.state,
+                "gpus": NODE_TYPES[node.node_type][0],
+                "used_gpus": node.used,
+                "launched_at": node.launched_at,
+            }
+            for node in live
+        ]
+    )
+
+
+def sim_data() -> dict:
+    state, _ = SimState.objects.get_or_create(pk=1)
+    return {
+        "now": state.now,
+        "policy": state.policy,
+        "idle_minutes": state.idle_minutes,
+        "max_nodes": state.max_nodes,
+    }
+
+
+@api_view(["GET"])
+def sim(request):
+    return Response(sim_data())
+
+
+class Advance(serializers.Serializer):
+    minutes = serializers.IntegerField(min_value=1, max_value=20_000)
+
+
+@api_view(["POST"])
+def advance(request):
+    form = Advance(data=request.data)
+    form.is_valid(raise_exception=True)
+    get_engine().advance(form.validated_data["minutes"])
+    return Response(sim_data())
+
+
+@api_view(["POST"])
+def run(request):
+    get_engine().run_to_end()
+    return Response(sim_data())
+
+
+@api_view(["POST"])
+def reset(request):
+    get_engine().reset()
+    return Response(sim_data())

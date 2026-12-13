@@ -49,3 +49,30 @@ def test_cancel(client):
     assert (cancelled.status_code, cancelled.json()["status"]) == (200, "cancelled")
     assert post(client, f"/api/jobs/{job_id}/cancel").status_code == 409
     assert post(client, "/api/jobs/999999/cancel").status_code == 404
+
+
+def test_queue_nodes_and_clock(client):
+    post(client, "/api/jobs", JOB)
+    assert [job["team"] for job in client.get("/api/queue").json()] == ["vision"]
+    node = client.get("/api/nodes").json()[0]
+    assert (node["team"], node["state"], node["used_gpus"]) == ("vision", "starting", 1)
+    assert client.get("/api/sim").json()["now"] == "2025-03-03T00:00:00Z"
+    moved = post(client, "/api/sim/advance", {"minutes": 10})
+    assert (moved.status_code, moved.json()["now"]) == (200, "2025-03-03T00:10:00Z")
+    assert client.get("/api/queue").json() == []
+    assert post(client, "/api/sim/run").status_code == 200
+    assert client.get("/api/nodes").json() == []
+
+
+@pytest.mark.parametrize("minutes", [-1, 0, 20_001, "soon", None])
+def test_bad_advance_is_refused(client, minutes):
+    assert post(client, "/api/sim/advance", {"minutes": minutes}).status_code == 400
+    assert client.get("/api/sim").json()["now"] == "2025-03-03T00:00:00Z"
+
+
+def test_reset(client):
+    post(client, "/api/jobs", JOB)
+    post(client, "/api/sim/advance", {"minutes": 10})
+    assert post(client, "/api/sim/reset").status_code == 200
+    assert not Job.objects.exists()
+    assert client.get("/api/sim").json()["now"] == "2025-03-03T00:00:00Z"

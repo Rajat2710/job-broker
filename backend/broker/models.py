@@ -69,3 +69,5 @@ class SimState(models.Model):
     idle_minutes = models.PositiveIntegerField(default=5)
     max_nodes = models.PositiveIntegerField(default=10)
     launch_attempts = models.PositiveIntegerField(default=0)
+    # P3: node type -> {"retry_at": ISO time, "refusals": count}
+    blocked = models.JSONField(default=dict)

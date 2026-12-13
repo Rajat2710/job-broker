@@ -101,7 +101,7 @@ class Engine:
                 self._finish(state, event.job)
             elif event.kind == "idle_check":
                 self._idle_check(state, event.node)
-            # An "arrival" event only has to wake the scheduler.
+            # "arrival" and "retry" events only have to wake the scheduler.
             event.done = True
             event.save()
             self._schedule(state)
@@ -136,22 +136,33 @@ class Engine:
 
     def _launch(self, state: SimState, team: str, demand: int) -> Node | None:
         live = Node.objects.filter(state__in=LIVE)
+        node_type = policy.node_size(demand, live.filter(team=team).count())
+        block = state.blocked.get(node_type)
+        if block and state.now < datetime.fromisoformat(block["retry_at"]):
+            return None
         if live.count() >= state.max_nodes:
             return None
-        team_nodes = live.filter(team=team).count()
-        node_type = policy.node_size(demand, team_nodes)
         attempt = state.launch_attempts
         state.launch_attempts += 1
         try:
             plan = self.cloud.launch(node_type, state.now, attempt)
         except CapacityUnavailable:
+            self._block(state, node_type)
             return None
+        state.blocked.pop(node_type, None)
         node = Node.objects.create(
             node_type=node_type, team=team, state="starting", launched_at=state.now
         )
         ready_at = state.now + timedelta(minutes=plan.ready_after_min)
         Event.objects.create(at=ready_at, rank=FINISH_OR_READY, kind="ready", node=node)
         return node
+
+    def _block(self, state: SimState, node_type: str) -> None:
+        """P3: retry after 1, 2, 4, then every 8 minutes."""
+        refusals = state.blocked.get(node_type, {}).get("refusals", 0) + 1
+        retry_at = state.now + timedelta(minutes=min(2 ** (refusals - 1), 8))
+        state.blocked[node_type] = {"retry_at": retry_at.isoformat(), "refusals": refusals}
+        Event.objects.create(at=retry_at, rank=TIMER, kind="retry")
 
     def _place(self, state: SimState, job: Job, node: Node) -> None:
         job.node = node

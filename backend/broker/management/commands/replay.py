@@ -14,7 +14,7 @@ class Command(BaseCommand):
     help = "Replay the trace under one or more queue policies (deletes the current simulation)."
 
     def add_arguments(self, parser):
-        parser.add_argument("--policy", action="append", choices=["fair"])
+        parser.add_argument("--policy", action="append", choices=["fair", "fcfs"])
 
     def handle(self, *args, **options):
         for policy in options["policy"] or ["fair"]:

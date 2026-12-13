@@ -30,3 +30,11 @@ def test_replay_prints_each_team(db):
     assert "## fair" in text
     assert all(team in text for team in ["forecast", "nlp", "platform", "speech", "vision"])
     assert "Total cost" in text
+
+
+def test_replay_compares_both_policies_on_the_same_jobs(db):
+    out = StringIO()
+    call_command("replay", "--policy", "fair", "--policy", "fcfs", stdout=out)
+    fair, fcfs = out.getvalue().split("## fcfs")
+    assert "Loaded 492 jobs" in fair and "Loaded 492 jobs" in fcfs
+    assert Job.objects.exclude(started_at=None).count() == 492

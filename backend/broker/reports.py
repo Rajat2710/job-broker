@@ -1,5 +1,6 @@
 """Cost per team."""
 
+import math
 from datetime import datetime, timedelta
 from decimal import Decimal
 
@@ -47,3 +48,28 @@ def costs(start: datetime, end: datetime, now: datetime) -> list[dict]:
         row["busy_cost"] += busy_cost
         row["idle_cost"] += cost - busy_cost
     return [teams[team] for team in sorted(teams)]
+
+
+def percentile(values: list, p: int):
+    """Nearest rank: the smallest value that at least p% of the values do not exceed."""
+    ordered = sorted(values)
+    return ordered[math.ceil(p * len(ordered) / 100) - 1]
+
+
+def wait_stats(jobs) -> dict:
+    """Wait in minutes per team, from submit to start. Jobs that never started are left out."""
+    waits = {}
+    for job in jobs:
+        if job.started_at:
+            minutes = (job.started_at - job.submitted_at).total_seconds() / 60
+            waits.setdefault(job.team, []).append(minutes)
+    return {
+        team: {
+            "p50": percentile(values, 50),
+            "p90": percentile(values, 90),
+            "p95": percentile(values, 95),
+            "max": max(values),
+            "within_10": sum(value <= 10 for value in values) / len(values),
+        }
+        for team, values in sorted(waits.items())
+    }

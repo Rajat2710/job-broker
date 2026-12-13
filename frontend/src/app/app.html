@@ -1,0 +1,120 @@
+<main>
+  <h1>Job Broker</h1>
+
+  <section aria-labelledby="clock">
+    <h2 id="clock">Clock</h2>
+    <p>
+      @if (sim(); as s) {
+        {{ s.now | date: 'EEE d MMM y, HH:mm' : 'UTC' }} UTC, policy {{ s.policy }}
+      }
+    </p>
+    <button type="button" (click)="loadTrace()" [disabled]="busy()">Load trace</button>
+    <button type="button" (click)="advance()" [disabled]="busy()">+10 min</button>
+    <button type="button" (click)="run()" [disabled]="busy()">Run to end</button>
+    <button type="button" (click)="reset()" [disabled]="busy()">Reset</button>
+    <p role="status">
+      @if (busy()) {
+        Working. Running the whole trace takes a few minutes.
+      }
+      {{ notice() }}
+    </p>
+    @if (error()) {
+      <p role="alert">{{ error() }}</p>
+    }
+    @if (offline()) {
+      <p role="alert">Cannot reach the backend.</p>
+    }
+  </section>
+
+  <section aria-labelledby="queue">
+    <h2 id="queue">Queue ({{ queue().length }})</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Job</th>
+          <th>Team</th>
+          <th>GPUs</th>
+          <th>Priority</th>
+          <th>Submitted</th>
+          <th>Node</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (job of queue(); track job.id) {
+          <tr>
+            <td>{{ job.id }}</td>
+            <td>{{ job.team }}</td>
+            <td>{{ job.gpus }}</td>
+            <td>{{ job.priority }}</td>
+            <td>{{ job.submitted_at | date: 'd MMM HH:mm' : 'UTC' }}</td>
+            <td>{{ job.node ?? 'waiting' }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6">No jobs are waiting.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+
+  <section aria-labelledby="nodes">
+    <h2 id="nodes">Nodes ({{ nodes().length }})</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Node</th>
+          <th>Type</th>
+          <th>Team</th>
+          <th>State</th>
+          <th>Used GPUs</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (node of nodes(); track node.id) {
+          <tr>
+            <td>{{ node.id }}</td>
+            <td>{{ node.node_type }}</td>
+            <td>{{ node.team }}</td>
+            <td>{{ node.state }}</td>
+            <td>{{ node.used_gpus }} / {{ node.gpus }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5">No nodes are running.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+
+  <section aria-labelledby="costs">
+    <h2 id="costs">Cost per team (total {{ totalCost() | number: '1.2-2' }})</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Team</th>
+          <th>GPU-hours</th>
+          <th>Cost</th>
+          <th>Busy</th>
+          <th>Idle</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of costs(); track row.team) {
+          <tr>
+            <td>{{ row.team }}</td>
+            <td>{{ row.gpu_hours | number: '1.2-2' }}</td>
+            <td>{{ row.cost | number: '1.2-2' }}</td>
+            <td>{{ row.busy_cost | number: '1.2-2' }}</td>
+            <td>{{ row.idle_cost | number: '1.2-2' }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5">No costs yet.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+</main>

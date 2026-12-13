@@ -140,19 +140,31 @@ class Engine:
         # P5: set when a starved job cannot be placed.
         no_new_nodes = False
         held_teams = set()
+        # Remembered so a long queue does not ask the database the same thing for every job.
+        placed = Job.objects.filter(status__in=ACTIVE, node__isnull=False)
+        usage = dict(placed.values_list("team").annotate(Sum("gpus")))
+        full = False  # at the node limit with no idle node to stop
+        no_room = {}  # team -> smallest job size that fits on none of its nodes
         while waiting:
-            placed = Job.objects.filter(status__in=ACTIVE, node__isnull=False)
-            usage = dict(placed.values_list("team").annotate(Sum("gpus")))
             job = policy.next_job(waiting, usage, state.now, state.policy)
             waiting.remove(job)
             if job.team in held_teams:
                 continue
-            node = self._node_with_room(job)
-            if node is None and not no_new_nodes:
+            node = None
+            if job.gpus < no_room.get(job.team, 9):  # 9: more than any node has
+                node = self._node_with_room(job)
+                if node is None:
+                    no_room[job.team] = job.gpus
+            if node is None and not no_new_nodes and not full:
                 demand = job.gpus + sum(other.gpus for other in waiting if other.team == job.team)
                 node = self._launch(state, job.team, demand)
+                if node:
+                    no_room.pop(job.team, None)
+                else:
+                    full = self._is_full(state)
             if node:
                 self._place(state, job, node)
+                usage[job.team] = usage.get(job.team, 0) + job.gpus
             elif state.policy == "fair" and policy.is_starved(job, state.now):
                 no_new_nodes = True
                 held_teams.add(job.team)
@@ -170,6 +182,11 @@ class Engine:
             key=lambda node: (node.state != "ready", free(node), node.id),
             default=None,
         )
+
+    def _is_full(self, state: SimState) -> bool:
+        live = Node.objects.filter(state__in=LIVE)
+        idle = Node.objects.filter(state="ready", idle_since__isnull=False)
+        return live.count() >= state.max_nodes and not idle.exists()
 
     def _launch(self, state: SimState, team: str, demand: int) -> Node | None:
         live = Node.objects.filter(state__in=LIVE)

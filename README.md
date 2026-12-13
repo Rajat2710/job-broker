@@ -48,7 +48,7 @@ This deletes the current simulation.
     cd backend
     ..\.venv\Scripts\python manage.py replay --policy fair --policy fcfs
 
-It takes a few minutes.
+It can take a minute or more, longer on PostgreSQL.
 
 ## API
 
@@ -94,7 +94,7 @@ Numbers: [docs/replay-results.md](docs/replay-results.md). Analysis: not written
 - Estimated minutes are stored and shown, but not used to plan.
 - The page lists waiting jobs only, so a running job can be cancelled through the API only.
 - Jobs sent through the API always succeed after exactly their estimated time.
-- Replaying the whole trace is slow (a few minutes for two policies).
+- Replaying the whole trace is slower on PostgreSQL: every event is several database calls.
 - At the node limit, the idle node is stopped before the new launch; if the cloud then refuses,
   that node is already gone.
 - The retry delay for a node type resets only after a successful launch of that type.

@@ -76,14 +76,24 @@ It can take a minute or more, longer on PostgreSQL.
 
 ## Main decisions
 
-- Teams never share a node at the same time (more secure, needs more nodes).
-- Queue order: a job waiting over 30 minutes, then priority, then the team using fewest GPUs,
-  then oldest.
-- A running job is never stopped for a more urgent one.
-- A node is stopped after 5 idle minutes, but not before the 10 minutes already billed, unless
-  the 10-node limit needs its place.
-- A team pays for its nodes' startup and idle time. Nodes that never start go to "overhead".
-- No interruptible nodes.
+| Decision | Why | What it costs |
+|---|---|---|
+| Teams never share a node at the same time | Security: one team's data must not sit next to another team's job | More nodes, more idle GPUs |
+| Queue order: waiting over 30 minutes, then priority, then the team using fewest GPUs, then oldest | Urgent work goes first, one team's burst does not take everything, and no job waits forever | More complex than first come, first served |
+| High priority only changes the order; a running job is never stopped | No work is lost | An urgent job may have to wait |
+| A node is stopped after 5 idle minutes (setting), but not before the 10 minutes already billed, unless the 10-node limit needs its place | Limits idle cost without throwing away paid time | Some jobs wait for a new node |
+| A team pays for its nodes' startup and idle time; nodes that never start go to "overhead" | Someone is accountable for idle money, and no team caused a failed launch | A team may pay for a delay it did not cause |
+| No interruptible nodes | Fewer failure cases to get right in the time available | Missed savings |
+
+## Problems in the trace data
+
+- **Two rows ask for 3 and 16 GPUs**, which no job may request. They are rejected and listed.
+- **15 times are not in UTC** (`+01:00`, `-07:00`). All times are converted to UTC.
+- **Rows are not in time order.** They are sorted after conversion.
+- **13 rows repeat another row exactly.** They are kept: the file has no client key, so a repeat
+  may be a real second submission.
+- **Actual minutes often differ from the estimate**, and reach 2880 (two days). The scheduler
+  never sees them; the simulator ends the job then, including failed and cancelled rows.
 
 ## Assumptions about the cloud
 

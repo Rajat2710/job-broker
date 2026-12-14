@@ -85,6 +85,15 @@ It can take a minute or more, longer on PostgreSQL.
 | A team pays for its nodes' startup and idle time; nodes that never start go to "overhead" | Someone is accountable for idle money, and no team caused a failed launch | A team may pay for a delay it did not cause |
 | No interruptible nodes | Fewer failure cases to get right in the time available | Missed savings |
 
+## What people around the service say
+
+| Who | Weight | What I did |
+|---|---|---|
+| **Security:** teams must not share a machine at the same time | A hard rule | Each node belongs to one team. I accept the extra cost |
+| **Finance:** a third of the bill is idle, who is accountable? | High | Idle nodes are stopped, and idle cost is reported per team. Idle is still about 36% in the replay |
+| **ML engineers:** start within 10 minutes, cost does not matter | A goal, not a promise | A node alone takes 4 to 8 minutes to start. I keep no spare nodes, as that adds idle cost. Jobs started within 10 minutes: 50% (`vision`) to 98% (`forecast`) |
+| **Platform team:** we cannot be paged every week | High for reliability | Refused launches are retried, dead nodes replaced, and a restart keeps everything. There is no alerting |
+
 ## Problems in the trace data
 
 - **Two rows ask for 3 and 16 GPUs**, which no job may request. They are rejected and listed.

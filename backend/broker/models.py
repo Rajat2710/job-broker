@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+from django.conf import settings
 from django.db import models
 
 SIM_START = datetime(2025, 3, 3, tzinfo=timezone.utc)
@@ -7,6 +8,10 @@ SIM_START = datetime(2025, 3, 3, tzinfo=timezone.utc)
 
 def choices(*values):
     return [(value, value) for value in values]
+
+
+def default_idle_minutes() -> int:
+    return settings.IDLE_MINUTES
 
 
 class Node(models.Model):
@@ -66,7 +71,7 @@ class SimState(models.Model):
     now = models.DateTimeField(default=SIM_START)
     seed = models.IntegerField(default=1)
     policy = models.CharField(max_length=10, choices=choices("fair", "fcfs"), default="fair")
-    idle_minutes = models.PositiveIntegerField(default=5)
+    idle_minutes = models.PositiveIntegerField(default=default_idle_minutes)
     max_nodes = models.PositiveIntegerField(default=10)
     launch_attempts = models.PositiveIntegerField(default=0)
     # P3: node type -> {"retry_at": ISO time, "refusals": count}

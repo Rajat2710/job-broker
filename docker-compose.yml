@@ -20,6 +20,7 @@ services:
       dockerfile: backend/Dockerfile
     environment:
       DATABASE_URL: postgresql://postgres@db:5432/broker
+      IDLE_MINUTES: ${IDLE_MINUTES:-5}
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:

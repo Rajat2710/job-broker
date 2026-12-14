@@ -30,6 +30,14 @@ Page, in a second terminal (then open http://localhost:4200):
     npm ci
     npm start
 
+## Settings
+
+`IDLE_MINUTES` (default 5): how long a node may sit idle before it is stopped. It applies to a
+new simulation, so press **Reset** after changing it. For example, in PowerShell, before
+`docker compose up` or `runserver`:
+
+    $env:IDLE_MINUTES = "2"
+
 ## Tests
 
     cd backend

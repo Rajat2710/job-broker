@@ -91,3 +91,13 @@ def test_an_old_idle_check_does_not_stop_a_node_that_was_used_again(make_engine)
     engine.submit("vision", 1, 1, 1)
     engine.run_to_end()
     assert Node.objects.get().terminated_at == at(34)
+
+
+def test_idle_minutes_come_from_the_setting_and_survive_a_reset(make_engine, settings):
+    settings.IDLE_MINUTES = 2
+    engine = make_engine()
+    for _ in range(2):
+        engine.submit("vision", 1, 1, 20)
+        engine.run_to_end()
+        assert Node.objects.get().terminated_at == at(28)
+        engine.reset()

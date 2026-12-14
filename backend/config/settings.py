@@ -11,6 +11,11 @@ SECRET_KEY = os.environ.get("SECRET_KEY") or get_random_secret_key()
 DEBUG = False
 ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 
+# D4: minutes a node may sit idle. Used when a new simulation starts (first run or reset).
+IDLE_MINUTES = int(os.environ.get("IDLE_MINUTES", "5"))
+if IDLE_MINUTES < 0:
+    raise ValueError("IDLE_MINUTES must be 0 or more")
+
 TRACE_PATH = BASE_DIR.parent / "data" / "01a_trace.csv"
 
 INSTALLED_APPS = ["broker"]

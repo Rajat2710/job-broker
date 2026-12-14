@@ -86,7 +86,23 @@ It can take a minute or more, longer on PostgreSQL.
 
 ## Replay analysis
 
-Numbers: [docs/replay-results.md](docs/replay-results.md). Analysis: not written yet.
+One week of jobs (492 loaded, 2 rows rejected), one fake-cloud seed. All numbers:
+[docs/replay-results.md](docs/replay-results.md).
+
+| | fair | first come, first served |
+|---|---|---|
+| Total cost | 3504.62 | 3545.03 |
+| Idle cost | 1251.87 | 1292.03 |
+
+- **The queue order made little difference.** Fair was about 1% cheaper, mostly for
+  `platform`. Waits were almost the same, and the longest waits for `vision` and `platform`
+  were slightly worse with fair.
+- **Waits differ a lot between teams.** `forecast`, `nlp` and `speech` started over 90% of jobs
+  within 10 minutes. `platform` managed 76% and `vision` 50%.
+- **About 36% of the money is idle cost.** `speech` wastes only 9%, while the other teams waste
+  45% to 57%.
+- **To try next:** a shorter idle time, and not always taking an 8-GPU node as a team's third
+  node. Neither is tested yet.
 
 ## What was cut, and known limits
 
@@ -116,4 +132,4 @@ Claude Code wrote the code, tests and this README, following `docs/design.md` an
 
 ## Hours worked
 
-To be filled in.
+3-4 hours.

@@ -101,3 +101,10 @@ def test_idle_minutes_come_from_the_setting_and_survive_a_reset(make_engine, set
         engine.run_to_end()
         assert Node.objects.get().terminated_at == at(28)
         engine.reset()
+
+
+def test_the_provider_is_told_to_terminate_a_stopped_node(make_engine):
+    engine = make_engine()
+    engine.submit("vision", 1, 1, 20)
+    engine.run_to_end()
+    assert engine.cloud.terminated == [Node.objects.get().id]

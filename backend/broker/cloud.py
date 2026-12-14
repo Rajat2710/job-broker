@@ -29,7 +29,10 @@ class FakeCloud:
                 return True
         return False
 
-    def launch(self, node_type: str, now: datetime, attempt: int) -> LaunchPlan:
+    def terminate_node(self, node_id: int) -> None:
+        """Nothing to release: the fake keeps no state, and the engine records the stop."""
+
+    def launch_node(self, node_type: str, now: datetime, attempt: int) -> LaunchPlan:
         if self.in_burst(now):
             raise CapacityUnavailable
         rng = random.Random(f"{self.seed}:launch:{attempt}")
@@ -44,8 +47,12 @@ class ScriptedCloud:
     def __init__(self, outcomes: list[str], boot_min=6):
         self.outcomes = outcomes
         self.boot_min = boot_min
+        self.terminated = []  # node ids, so tests can check them
 
-    def launch(self, node_type: str, now: datetime, attempt: int) -> LaunchPlan:
+    def terminate_node(self, node_id: int) -> None:
+        self.terminated.append(node_id)
+
+    def launch_node(self, node_type: str, now: datetime, attempt: int) -> LaunchPlan:
         outcome = self.outcomes[attempt] if attempt < len(self.outcomes) else "ok"
         if outcome == "no_capacity":
             raise CapacityUnavailable

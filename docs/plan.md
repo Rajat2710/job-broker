@@ -112,8 +112,9 @@ A task is one sitting; a commit is one behaviour. Commit each as soon as its tes
 - `class CapacityUnavailable(Exception)`
 - `class LaunchPlan(NamedTuple): ready_after_min: int | None` (None = never ready)
 - `class FakeCloud: __init__(self, seed: int, boot=(4, 8), never_ready_rate=0.03, burst_rate=0.03)`
-  and `launch(node_type: str, now: datetime, attempt: int) -> LaunchPlan`
-- `class ScriptedCloud(outcomes: list[str], boot_min=6)` with the same `launch`; outcomes are
+  and `launch_node(node_type: str, now: datetime, attempt: int) -> LaunchPlan`,
+  `terminate_node(node_id: int) -> None`
+- `class ScriptedCloud(outcomes: list[str], boot_min=6)` with the same two methods; outcomes are
   "ok", "no_capacity", "never"; after the list ends, "ok".
 - `attempt` is the global counter `SimState.launch_attempts` (starts at 0, goes up on every
   launch, refused ones too). `ScriptedCloud` uses `outcomes[attempt]`.

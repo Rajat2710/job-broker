@@ -204,7 +204,7 @@ class Engine:
         attempt = state.launch_attempts
         state.launch_attempts += 1
         try:
-            plan = self.cloud.launch(node_type, state.now, attempt)
+            plan = self.cloud.launch_node(node_type, state.now, attempt)
         except CapacityUnavailable:
             self._block(state, node_type)
             return None
@@ -289,3 +289,4 @@ class Engine:
         node.state = "terminated"
         node.terminated_at = state.now
         node.save()
+        self.cloud.terminate_node(node.id)

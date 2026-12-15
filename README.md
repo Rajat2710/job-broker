@@ -30,6 +30,32 @@ Page, in a second terminal (then open http://localhost:4200):
     npm ci
     npm start
 
+## Using the dashboard
+
+Open http://localhost:4200. Time is simulated: nothing moves until you press a button.
+
+**Header.** The clock is the simulated time (UTC) and the policy in use.
+
+| Button | What it does |
+|---|---|
+| **Load trace** | Resets, then loads the week of jobs from `data/01a_trace.csv` |
+| **+10 min** | Moves the clock forward 10 minutes and handles everything that happens in that time |
+| **Run to end** | Moves the clock until every job has finished and every node is stopped. The full trace takes a few minutes |
+| **Reset** | Deletes all jobs, nodes and costs and starts a new simulation |
+
+**Boxes.** Jobs in queue (waiting or running), nodes running, total cost, and the part of it that is idle cost.
+
+**Submit a job.** Team, GPUs (1, 2, 4, 8), priority, estimated minutes (the only length the scheduler knows) and
+actual minutes (simulation only: when the job really ends; empty means the same as the estimate).
+
+**Tables.** *Queue*: each job, with `waiting` or the node it runs on, and a Cancel button. *Nodes*: type, owning
+team, state (`starting` or `ready`) and GPUs used. *Cost per team*: GPU-hours, total cost, and how much of it was
+busy time and idle time.
+
+**Try it.** Press **Reset**, submit one job (team `vision`, 1 GPU, estimated 20 minutes), then press **+10 min**
+a few times. You will see a node start, the job run on it, the job finish, and the node stop after its idle
+minutes. The cost table shows the busy and idle cost of that node.
+
 ## Settings
 
 `IDLE_MINUTES` (default 5): how long a node may sit idle before it is stopped. It applies to a
